@@ -1,0 +1,1178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BulgeCam</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Bebas+Neue&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --panel: #111118;
+    --border: #1e1e2e;
+    --accent: #e63946;
+    --accent2: #f4a261;
+    --text: #e8e8f0;
+    --muted: #555570;
+    --glow: rgba(230,57,70,0.25);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Scanlines overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.07) 2px, rgba(0,0,0,0.07) 4px);
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* Noise texture */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 9998;
+    opacity: 0.5;
+  }
+
+  header {
+    padding: 28px 48px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    position: relative;
+  }
+
+  header::after {
+    content: '';
+    position: absolute;
+    bottom: -1px;
+    left: 0;
+    width: 200px;
+    height: 1px;
+    background: var(--accent);
+    box-shadow: 0 0 20px var(--accent);
+  }
+
+  .logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2.6rem;
+    letter-spacing: 4px;
+    color: var(--accent);
+    text-shadow: 0 0 30px var(--glow), 0 0 60px var(--glow);
+    line-height: 1;
+  }
+
+  .logo span {
+    color: var(--accent2);
+    text-shadow: 0 0 20px rgba(244,162,97,0.4);
+  }
+
+  .tagline {
+    font-size: 0.65rem;
+    color: var(--muted);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+
+  .badge {
+    margin-left: auto;
+    background: rgba(230,57,70,0.1);
+    border: 1px solid rgba(230,57,70,0.3);
+    color: var(--accent);
+    font-size: 0.6rem;
+    letter-spacing: 2px;
+    padding: 4px 12px;
+    text-transform: uppercase;
+  }
+
+  main {
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    gap: 0;
+    min-height: calc(100vh - 85px);
+  }
+
+  /* ─── LEFT PANEL ─── */
+  .controls {
+    border-right: 1px solid var(--border);
+    padding: 32px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    background: var(--panel);
+    position: relative;
+  }
+
+  .section-label {
+    font-size: 0.6rem;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* Upload zones */
+  .upload-zone {
+    border: 1px dashed var(--border);
+    padding: 28px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .upload-zone:hover, .upload-zone.drag-over {
+    border-color: var(--accent);
+    background: rgba(230,57,70,0.04);
+    box-shadow: inset 0 0 30px rgba(230,57,70,0.05);
+  }
+
+  .upload-zone input { display: none; }
+
+  .upload-icon {
+    font-size: 2rem;
+    color: var(--accent);
+    margin-bottom: 10px;
+    display: block;
+    transition: transform 0.3s ease;
+  }
+
+  .upload-zone:hover .upload-icon {
+    transform: translateY(-4px);
+  }
+
+  .upload-zone p {
+    font-size: 0.7rem;
+    color: var(--muted);
+    line-height: 1.8;
+  }
+
+  .upload-zone p strong {
+    color: var(--text);
+    display: block;
+    font-size: 0.8rem;
+    margin-bottom: 4px;
+  }
+
+  .format-tags {
+    display: flex;
+    gap: 6px;
+    justify-content: center;
+    margin-top: 10px;
+  }
+
+  .format-tag {
+    font-size: 0.55rem;
+    letter-spacing: 1px;
+    padding: 2px 8px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+
+  /* Sliders */
+  .slider-group {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .slider-row {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .slider-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .slider-meta label {
+    font-size: 0.68rem;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .slider-meta label i {
+    color: var(--accent);
+    width: 14px;
+  }
+
+  .val-badge {
+    font-size: 0.65rem;
+    color: var(--accent);
+    background: rgba(230,57,70,0.1);
+    padding: 2px 8px;
+    min-width: 44px;
+    text-align: center;
+  }
+
+  input[type=range] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 3px;
+    background: var(--border);
+    outline: none;
+    cursor: pointer;
+    position: relative;
+  }
+
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    background: var(--accent);
+    cursor: pointer;
+    box-shadow: 0 0 10px var(--glow);
+    transition: transform 0.2s;
+  }
+
+  input[type=range]::-webkit-slider-thumb:hover {
+    transform: scale(1.3);
+    box-shadow: 0 0 20px var(--glow);
+  }
+
+  input[type=range]::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    background: var(--accent);
+    border: none;
+    cursor: pointer;
+    box-shadow: 0 0 10px var(--glow);
+  }
+
+  /* Presets */
+  .preset-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .preset-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 1px;
+    padding: 10px 8px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-transform: uppercase;
+  }
+
+  .preset-btn i { color: var(--accent2); font-size: 0.8rem; }
+  .preset-btn:hover {
+    border-color: var(--accent2);
+    color: var(--text);
+    background: rgba(244,162,97,0.05);
+  }
+  .preset-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(230,57,70,0.08);
+  }
+
+  /* Action buttons */
+  .action-btns {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: auto;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    border: none;
+    color: white;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    padding: 14px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn-primary::before {
+    content: '';
+    position: absolute;
+    top: 0; left: -100%;
+    width: 100%; height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.15), transparent);
+    transition: left 0.4s ease;
+  }
+
+  .btn-primary:hover::before { left: 100%; }
+  .btn-primary:hover {
+    box-shadow: 0 0 30px var(--glow);
+    transform: translateY(-1px);
+  }
+  .btn-primary:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+  }
+
+  .btn-secondary {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 12px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+
+  .btn-secondary:hover {
+    border-color: var(--muted);
+    color: var(--text);
+  }
+
+  /* ─── RIGHT PANEL ─── */
+  .canvas-area {
+    padding: 40px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 32px;
+    position: relative;
+  }
+
+  /* Grid background */
+  .canvas-area::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 40px 40px;
+    opacity: 0.4;
+    pointer-events: none;
+  }
+
+  .canvas-wrapper {
+    position: relative;
+    z-index: 1;
+  }
+
+  .empty-state {
+    text-align: center;
+    z-index: 1;
+    animation: float 4s ease-in-out infinite;
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-12px); }
+  }
+
+  .empty-icon {
+    font-size: 5rem;
+    color: var(--border);
+    display: block;
+    margin-bottom: 20px;
+  }
+
+  .empty-state h2 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2rem;
+    letter-spacing: 4px;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+
+  .empty-state p {
+    font-size: 0.65rem;
+    color: var(--muted);
+    letter-spacing: 2px;
+  }
+
+  /* Canvas */
+  #outputCanvas {
+    display: none;
+    max-width: 100%;
+    max-height: 65vh;
+    border: 1px solid var(--border);
+    box-shadow: 0 0 60px rgba(0,0,0,0.6), 0 0 120px rgba(230,57,70,0.05);
+  }
+
+  /* Video preview */
+  #videoPreview {
+    display: none;
+    max-width: 100%;
+    max-height: 65vh;
+    border: 1px solid var(--border);
+  }
+
+  /* Info bar */
+  .info-bar {
+    display: none;
+    z-index: 1;
+    width: 100%;
+    max-width: 700px;
+    border: 1px solid var(--border);
+    padding: 14px 20px;
+    background: var(--panel);
+    flex-direction: row;
+    align-items: center;
+    gap: 24px;
+    font-size: 0.62rem;
+    color: var(--muted);
+    letter-spacing: 1px;
+  }
+
+  .info-stat {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .info-stat i { color: var(--accent); }
+  .info-stat strong { color: var(--text); }
+
+  /* Processing overlay */
+  .processing {
+    position: fixed;
+    inset: 0;
+    background: rgba(10,10,15,0.9);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .processing.active { display: flex; }
+
+  .spinner {
+    width: 60px;
+    height: 60px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .processing-text {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.4rem;
+    letter-spacing: 6px;
+    color: var(--accent);
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .processing-sub {
+    font-size: 0.6rem;
+    color: var(--muted);
+    letter-spacing: 3px;
+  }
+
+  /* Video processing progress */
+  .progress-bar-wrap {
+    width: 240px;
+    height: 2px;
+    background: var(--border);
+    display: none;
+  }
+
+  .progress-bar-fill {
+    height: 100%;
+    background: var(--accent);
+    width: 0%;
+    transition: width 0.1s ease;
+    box-shadow: 0 0 10px var(--accent);
+  }
+
+  /* Toggle */
+  .toggle-group {
+    display: flex;
+    gap: 0;
+    border: 1px solid var(--border);
+  }
+
+  .toggle-btn {
+    flex: 1;
+    background: transparent;
+    border: none;
+    border-right: 1px solid var(--border);
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 10px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .toggle-btn:last-child { border-right: none; }
+
+  .toggle-btn.active {
+    background: rgba(230,57,70,0.1);
+    color: var(--accent);
+    border-color: var(--border);
+  }
+
+  .toggle-btn:hover:not(.active) {
+    color: var(--text);
+    background: rgba(255,255,255,0.02);
+  }
+
+  /* Video specific controls */
+  .video-only { display: none; }
+  .video-only.visible { display: flex; flex-direction: column; gap: 18px; }
+
+  /* Tooltip */
+  .tip {
+    font-size: 0.58rem;
+    color: var(--muted);
+    line-height: 1.7;
+    padding: 10px 14px;
+    border-left: 2px solid var(--accent);
+    background: rgba(230,57,70,0.04);
+  }
+
+  .tip i { color: var(--accent); margin-right: 6px; }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; }
+    .controls { border-right: none; border-bottom: 1px solid var(--border); }
+    header { padding: 20px 24px; }
+    .canvas-area { padding: 24px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">Bulge<span>Cam</span></div>
+    <div class="tagline">Fisheye Distortion Studio</div>
+  </div>
+  <div class="badge"><i class="fa-solid fa-circle-dot" style="color:var(--accent);margin-right:5px;animation:pulse 1.5s infinite"></i>Live Canvas</div>
+</header>
+
+<main>
+  <!-- LEFT CONTROLS -->
+  <div class="controls">
+
+    <!-- Mode Toggle -->
+    <div>
+      <div class="section-label"><i class="fa-solid fa-sliders"></i> Mode</div>
+      <div class="toggle-group">
+        <button class="toggle-btn active" id="imgModeBtn" onclick="setMode('image')">
+          <i class="fa-regular fa-image"></i> Image
+        </button>
+        <button class="toggle-btn" id="vidModeBtn" onclick="setMode('video')">
+          <i class="fa-solid fa-film"></i> Video
+        </button>
+      </div>
+    </div>
+
+    <!-- Image Upload -->
+    <div id="imageUploadSection">
+      <div class="section-label"><i class="fa-solid fa-upload"></i> Upload</div>
+      <div class="upload-zone" id="imgDropZone" onclick="document.getElementById('imgInput').click()">
+        <input type="file" id="imgInput" accept=".jpg,.jpeg,.png,.webp" onchange="handleImageUpload(event)">
+        <i class="fa-regular fa-image upload-icon"></i>
+        <p>
+          <strong>Drop or click to upload</strong>
+          Select an image to distort
+        </p>
+        <div class="format-tags">
+          <span class="format-tag">JPG</span>
+          <span class="format-tag">PNG</span>
+          <span class="format-tag">WEBP</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Video Upload -->
+    <div id="videoUploadSection" style="display:none">
+      <div class="section-label"><i class="fa-solid fa-upload"></i> Upload</div>
+      <div class="upload-zone" id="vidDropZone" onclick="document.getElementById('vidInput').click()">
+        <input type="file" id="vidInput" accept=".mp4,.webm,.mov" onchange="handleVideoUpload(event)">
+        <i class="fa-solid fa-film upload-icon"></i>
+        <p>
+          <strong>Drop or click to upload</strong>
+          Select a video to distort
+        </p>
+        <div class="format-tags">
+          <span class="format-tag">MP4</span>
+          <span class="format-tag">WEBM</span>
+          <span class="format-tag">MOV</span>
+        </div>
+      </div>
+      <div class="tip" style="margin-top:12px">
+        <i class="fa-solid fa-circle-info"></i> Short videos (&lt;15s) recommended for best performance.
+      </div>
+    </div>
+
+    <!-- Distortion Controls -->
+    <div>
+      <div class="section-label"><i class="fa-solid fa-wand-magic-sparkles"></i> Distortion</div>
+      <div class="slider-group">
+        <div class="slider-row">
+          <div class="slider-meta">
+            <label><i class="fa-solid fa-up-down"></i> Bulge Strength</label>
+            <span class="val-badge" id="bulgeVal">1.8</span>
+          </div>
+          <input type="range" id="bulgeStrength" min="1.0" max="4.0" step="0.05" value="1.8"
+            oninput="updateVal('bulgeVal', this.value, ''); applyLive()">
+        </div>
+        <div class="slider-row">
+          <div class="slider-meta">
+            <label><i class="fa-solid fa-circle-half-stroke"></i> Bulge Radius</label>
+            <span class="val-badge" id="radiusVal">0.75</span>
+          </div>
+          <input type="range" id="bulgeRadius" min="0.2" max="1.0" step="0.01" value="0.75"
+            oninput="updateVal('radiusVal', this.value, ''); applyLive()">
+        </div>
+        <div class="slider-row">
+          <div class="slider-meta">
+            <label><i class="fa-solid fa-left-right"></i> Center X</label>
+            <span class="val-badge" id="centerXVal">0.5</span>
+          </div>
+          <input type="range" id="centerX" min="0.1" max="0.9" step="0.01" value="0.5"
+            oninput="updateVal('centerXVal', this.value, ''); applyLive()">
+        </div>
+        <div class="slider-row">
+          <div class="slider-meta">
+            <label><i class="fa-solid fa-up-down-left-right"></i> Center Y</label>
+            <span class="val-badge" id="centerYVal">0.5</span>
+          </div>
+          <input type="range" id="centerY" min="0.1" max="0.9" step="0.01" value="0.5"
+            oninput="updateVal('centerYVal', this.value, ''); applyLive()">
+        </div>
+        <div class="slider-row">
+          <div class="slider-meta">
+            <label><i class="fa-solid fa-expand"></i> Width Scale</label>
+            <span class="val-badge" id="wScaleVal">1.3</span>
+          </div>
+          <input type="range" id="wScale" min="0.5" max="2.5" step="0.05" value="1.3"
+            oninput="updateVal('wScaleVal', this.value, ''); applyLive()">
+        </div>
+        <div class="slider-row">
+          <div class="slider-meta">
+            <label><i class="fa-solid fa-compress"></i> Height Scale</label>
+            <span class="val-badge" id="hScaleVal">0.85</span>
+          </div>
+          <input type="range" id="hScale" min="0.3" max="2.0" step="0.05" value="0.85"
+            oninput="updateVal('hScaleVal', this.value, ''); applyLive()">
+        </div>
+      </div>
+    </div>
+
+    <!-- Presets -->
+    <div>
+      <div class="section-label"><i class="fa-solid fa-bolt"></i> Presets</div>
+      <div class="preset-grid">
+        <button class="preset-btn active" onclick="applyPreset('putin')">
+          <i class="fa-solid fa-person-walking"></i> Putin Walk
+        </button>
+        <button class="preset-btn" onclick="applyPreset('wide')">
+          <i class="fa-solid fa-panorama"></i> Wide Lens
+        </button>
+        <button class="preset-btn" onclick="applyPreset('face')">
+          <i class="fa-regular fa-face-grin-wide"></i> Face Bulge
+        </button>
+        <button class="preset-btn" onclick="applyPreset('subtle')">
+          <i class="fa-solid fa-circle-dot"></i> Subtle
+        </button>
+      </div>
+    </div>
+
+    <!-- Video controls -->
+    <div class="video-only" id="videoControls">
+      <div class="section-label"><i class="fa-solid fa-video"></i> Video Options</div>
+      <div class="slider-row">
+        <div class="slider-meta">
+          <label><i class="fa-solid fa-gauge-high"></i> Output Quality</label>
+          <span class="val-badge" id="qualVal">85</span>
+        </div>
+        <input type="range" id="vidQuality" min="40" max="100" step="5" value="85"
+          oninput="updateVal('qualVal', this.value, '')">
+      </div>
+    </div>
+
+    <!-- Actions -->
+    <div class="action-btns">
+      <button class="btn-primary" id="applyBtn" onclick="applyDistortion()" disabled>
+        <i class="fa-solid fa-wand-magic-sparkles"></i> Apply Distortion
+      </button>
+      <button class="btn-primary" id="downloadBtn" onclick="downloadResult()" disabled style="background: var(--accent2); box-shadow: none;">
+        <i class="fa-solid fa-download"></i> Download
+      </button>
+      <button class="btn-secondary" onclick="resetAll()">
+        <i class="fa-solid fa-rotate-left"></i> Reset
+      </button>
+    </div>
+
+  </div>
+
+  <!-- CANVAS AREA -->
+  <div class="canvas-area">
+    <div class="empty-state" id="emptyState">
+      <i class="fa-solid fa-circle-nodes empty-icon"></i>
+      <h2>No Media Loaded</h2>
+      <p>Upload an image or video to begin</p>
+    </div>
+
+    <div class="canvas-wrapper">
+      <canvas id="outputCanvas"></canvas>
+      <video id="videoPreview" controls muted></video>
+    </div>
+
+    <div class="info-bar" id="infoBar">
+      <div class="info-stat">
+        <i class="fa-solid fa-ruler-combined"></i>
+        <span>Output: <strong id="infoSize">—</strong></span>
+      </div>
+      <div class="info-stat">
+        <i class="fa-solid fa-expand"></i>
+        <span>Bulge: <strong id="infoBulge">—</strong></span>
+      </div>
+      <div class="info-stat">
+        <i class="fa-solid fa-circle-dot"></i>
+        <span>Center: <strong id="infoCenter">—</strong></span>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- Processing Overlay -->
+<div class="processing" id="processingOverlay">
+  <div class="spinner"></div>
+  <div class="processing-text" id="processingText">Processing</div>
+  <div class="processing-sub" id="processingSubText">Applying fisheye distortion...</div>
+  <div class="progress-bar-wrap" id="progressWrap">
+    <div class="progress-bar-fill" id="progressFill"></div>
+  </div>
+</div>
+
+<script>
+let currentMode = 'image';
+let sourceImage = null;
+let sourceVideo = null;
+let outputBlob = null;
+let liveTimer = null;
+
+// ─── MODE ───
+function setMode(mode) {
+  currentMode = mode;
+  document.getElementById('imgModeBtn').classList.toggle('active', mode === 'image');
+  document.getElementById('vidModeBtn').classList.toggle('active', mode === 'video');
+  document.getElementById('imageUploadSection').style.display = mode === 'image' ? 'block' : 'none';
+  document.getElementById('videoUploadSection').style.display = mode === 'video' ? 'block' : 'none';
+  const vc = document.getElementById('videoControls');
+  vc.className = 'video-only' + (mode === 'video' ? ' visible' : '');
+  resetAll();
+}
+
+// ─── UTILS ───
+function updateVal(id, v, suffix) {
+  document.getElementById(id).textContent = parseFloat(v).toFixed(2) + suffix;
+}
+
+function getParams() {
+  return {
+    strength: parseFloat(document.getElementById('bulgeStrength').value),
+    radius: parseFloat(document.getElementById('bulgeRadius').value),
+    cx: parseFloat(document.getElementById('centerX').value),
+    cy: parseFloat(document.getElementById('centerY').value),
+    wScale: parseFloat(document.getElementById('wScale').value),
+    hScale: parseFloat(document.getElementById('hScale').value),
+  };
+}
+
+// ─── PRESETS ───
+function applyPreset(name) {
+  document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+  event.currentTarget.classList.add('active');
+
+  const presets = {
+    putin:  { bulgeStrength: 1.8, bulgeRadius: 0.75, centerX: 0.5, centerY: 0.5, wScale: 1.3, hScale: 0.85 },
+    wide:   { bulgeStrength: 2.5, bulgeRadius: 0.9,  centerX: 0.5, centerY: 0.5, wScale: 1.6, hScale: 0.75 },
+    face:   { bulgeStrength: 2.2, bulgeRadius: 0.5,  centerX: 0.5, centerY: 0.4, wScale: 1.4, hScale: 0.9  },
+    subtle: { bulgeStrength: 1.3, bulgeRadius: 0.6,  centerX: 0.5, centerY: 0.5, wScale: 1.1, hScale: 0.95 },
+  };
+
+  const p = presets[name];
+  document.getElementById('bulgeStrength').value = p.bulgeStrength;
+  document.getElementById('bulgeRadius').value = p.bulgeRadius;
+  document.getElementById('centerX').value = p.centerX;
+  document.getElementById('centerY').value = p.centerY;
+  document.getElementById('wScale').value = p.wScale;
+  document.getElementById('hScale').value = p.hScale;
+
+  updateVal('bulgeVal', p.bulgeStrength, '');
+  updateVal('radiusVal', p.bulgeRadius, '');
+  updateVal('centerXVal', p.centerX, '');
+  updateVal('centerYVal', p.centerY, '');
+  updateVal('wScaleVal', p.wScale, '');
+  updateVal('hScaleVal', p.hScale, '');
+
+  applyLive();
+}
+
+// ─── CORE DISTORTION ───
+function applyBulge(srcData, dstData, w, h, params) {
+  const { strength, radius, cx, cy } = params;
+  const src = srcData.data;
+  const dst = dstData.data;
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      // Normalize to [-1, 1]
+      const nx = (x / w - cx) * 2;
+      const ny = (y / h - cy) * 2;
+      const dist = Math.sqrt(nx * nx + ny * ny);
+
+      let sx, sy;
+
+      if (dist < radius) {
+        // Fisheye/bulge: compress source coords toward center
+        const factor = Math.pow(dist / radius, strength - 1);
+        const mappedDist = dist * factor;
+        const angle = Math.atan2(ny, nx);
+        const snx = Math.cos(angle) * mappedDist;
+        const sny = Math.sin(angle) * mappedDist;
+        sx = Math.round((snx / 2 + cx) * w);
+        sy = Math.round((sny / 2 + cy) * h);
+      } else {
+        sx = x;
+        sy = y;
+      }
+
+      // Clamp
+      sx = Math.max(0, Math.min(w - 1, sx));
+      sy = Math.max(0, Math.min(h - 1, sy));
+
+      const di = (y * w + x) * 4;
+      const si = (sy * w + sx) * 4;
+      dst[di]     = src[si];
+      dst[di + 1] = src[si + 1];
+      dst[di + 2] = src[si + 2];
+      dst[di + 3] = src[si + 3];
+    }
+  }
+}
+
+function distortImageOnCanvas(img, canvas, params) {
+  const { wScale, hScale } = params;
+  const outW = Math.round(img.width * wScale);
+  const outH = Math.round(img.height * hScale);
+  canvas.width = outW;
+  canvas.height = outH;
+
+  const ctx = canvas.getContext('2d');
+
+  // Draw scaled source
+  const tempCanvas = document.createElement('canvas');
+  tempCanvas.width = outW;
+  tempCanvas.height = outH;
+  const tctx = tempCanvas.getContext('2d');
+  tctx.drawImage(img, 0, 0, outW, outH);
+
+  const srcData = tctx.getImageData(0, 0, outW, outH);
+  const dstData = ctx.createImageData(outW, outH);
+  applyBulge(srcData, dstData, outW, outH, params);
+  ctx.putImageData(dstData, 0, 0);
+}
+
+// ─── IMAGE UPLOAD ───
+function handleImageUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const url = URL.createObjectURL(file);
+  sourceImage = new Image();
+  sourceImage.onload = () => {
+    document.getElementById('emptyState').style.display = 'none';
+    document.getElementById('outputCanvas').style.display = 'block';
+    document.getElementById('videoPreview').style.display = 'none';
+    document.getElementById('applyBtn').disabled = false;
+    applyLive();
+  };
+  sourceImage.src = url;
+}
+
+// ─── LIVE PREVIEW (debounced) ───
+function applyLive() {
+  if (!sourceImage && !sourceVideo) return;
+  clearTimeout(liveTimer);
+  liveTimer = setTimeout(() => {
+    if (currentMode === 'image' && sourceImage) {
+      const canvas = document.getElementById('outputCanvas');
+      const params = getParams();
+      distortImageOnCanvas(sourceImage, canvas, params);
+      showInfoBar(canvas.width, canvas.height, params);
+    }
+  }, 80);
+}
+
+function applyDistortion() {
+  if (currentMode === 'image' && sourceImage) {
+    applyLive();
+    document.getElementById('downloadBtn').disabled = false;
+    outputBlob = null; // will be generated on download
+  } else if (currentMode === 'video' && sourceVideo) {
+    processVideo();
+  }
+}
+
+function showInfoBar(w, h, params) {
+  const bar = document.getElementById('infoBar');
+  bar.style.display = 'flex';
+  document.getElementById('infoSize').textContent = `${w} × ${h}px`;
+  document.getElementById('infoBulge').textContent = `${params.strength.toFixed(2)}`;
+  document.getElementById('infoCenter').textContent = `(${params.cx.toFixed(2)}, ${params.cy.toFixed(2)})`;
+  document.getElementById('downloadBtn').disabled = false;
+}
+
+// ─── VIDEO UPLOAD ───
+function handleVideoUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  sourceVideo = file;
+  const url = URL.createObjectURL(file);
+  const vid = document.getElementById('videoPreview');
+  vid.src = url;
+  vid.style.display = 'block';
+  document.getElementById('outputCanvas').style.display = 'none';
+  document.getElementById('emptyState').style.display = 'none';
+  document.getElementById('applyBtn').disabled = false;
+  document.getElementById('infoBar').style.display = 'flex';
+  document.getElementById('infoSize').textContent = 'Upload ready';
+  document.getElementById('infoBulge').textContent = '—';
+  document.getElementById('infoCenter').textContent = '—';
+}
+
+// ─── VIDEO PROCESSING ───
+async function processVideo() {
+  if (!sourceVideo) return;
+  const params = getParams();
+
+  showProcessing('Decoding Video', 'Reading frames from your video...');
+  document.getElementById('progressWrap').style.display = 'block';
+
+  try {
+    const url = URL.createObjectURL(sourceVideo);
+    const vid = document.createElement('video');
+    vid.src = url;
+    vid.muted = true;
+    vid.crossOrigin = 'anonymous';
+
+    await new Promise((res, rej) => {
+      vid.onloadedmetadata = res;
+      vid.onerror = rej;
+    });
+
+    const vw = vid.videoWidth;
+    const vh = vid.videoHeight;
+    const duration = vid.duration;
+    const fps = 24;
+    const totalFrames = Math.ceil(duration * fps);
+    const outW = Math.round(vw * params.wScale);
+    const outH = Math.round(vh * params.hScale);
+
+    // Setup recording
+    const outCanvas = document.createElement('canvas');
+    outCanvas.width = outW;
+    outCanvas.height = outH;
+    const outCtx = outCanvas.getContext('2d');
+
+    const tempCanvas = document.createElement('canvas');
+    tempCanvas.width = outW;
+    tempCanvas.height = outH;
+    const tempCtx = tempCanvas.getContext('2d');
+
+    const stream = outCanvas.captureStream(fps);
+    const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+      ? 'video/webm;codecs=vp9'
+      : 'video/webm';
+    const quality = parseInt(document.getElementById('vidQuality').value) / 100;
+    const recorder = new MediaRecorder(stream, {
+      mimeType,
+      videoBitsPerSecond: quality * 8000000
+    });
+
+    const chunks = [];
+    recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+
+    recorder.start();
+
+    // Seek and capture each frame
+    for (let i = 0; i < totalFrames; i++) {
+      const time = i / fps;
+      vid.currentTime = time;
+      await new Promise(res => { vid.onseeked = res; });
+
+      // Draw scaled video frame to temp canvas
+      tempCtx.drawImage(vid, 0, 0, outW, outH);
+      const srcData = tempCtx.getImageData(0, 0, outW, outH);
+      const dstData = outCtx.createImageData(outW, outH);
+      applyBulge(srcData, dstData, outW, outH, params);
+      outCtx.putImageData(dstData, 0, 0);
+
+      // Wait one frame
+      await new Promise(res => setTimeout(res, 1000 / fps));
+
+      // Update progress
+      const pct = Math.round((i / totalFrames) * 100);
+      document.getElementById('progressFill').style.width = pct + '%';
+      document.getElementById('processingSubText').textContent = `Frame ${i + 1} / ${totalFrames}`;
+    }
+
+    recorder.stop();
+    await new Promise(res => { recorder.onstop = res; });
+
+    outputBlob = new Blob(chunks, { type: mimeType });
+    const outUrl = URL.createObjectURL(outputBlob);
+
+    const preview = document.getElementById('videoPreview');
+    preview.src = outUrl;
+    preview.style.display = 'block';
+
+    document.getElementById('downloadBtn').disabled = false;
+    showInfoBar(outW, outH, params);
+    hideProcessing();
+
+  } catch (err) {
+    console.error(err);
+    hideProcessing();
+    alert('Video processing failed: ' + err.message);
+  }
+}
+
+// ─── DOWNLOAD ───
+function downloadResult() {
+  if (currentMode === 'image' && sourceImage) {
+    const canvas = document.getElementById('outputCanvas');
+    canvas.toBlob(blob => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'bulgecam_output.png';
+      a.click();
+    }, 'image/png');
+  } else if (currentMode === 'video' && outputBlob) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(outputBlob);
+    a.download = 'bulgecam_output.webm';
+    a.click();
+  }
+}
+
+// ─── RESET ───
+function resetAll() {
+  sourceImage = null;
+  sourceVideo = null;
+  outputBlob = null;
+  document.getElementById('outputCanvas').style.display = 'none';
+  document.getElementById('videoPreview').style.display = 'none';
+  document.getElementById('emptyState').style.display = 'block';
+  document.getElementById('infoBar').style.display = 'none';
+  document.getElementById('applyBtn').disabled = true;
+  document.getElementById('downloadBtn').disabled = true;
+  document.getElementById('imgInput').value = '';
+  document.getElementById('vidInput').value = '';
+}
+
+// ─── PROCESSING UI ───
+function showProcessing(text, sub) {
+  document.getElementById('processingText').textContent = text;
+  document.getElementById('processingSubText').textContent = sub;
+  document.getElementById('processingOverlay').classList.add('active');
+  document.getElementById('progressFill').style.width = '0%';
+}
+
+function hideProcessing() {
+  document.getElementById('processingOverlay').classList.remove('active');
+  document.getElementById('progressWrap').style.display = 'none';
+}
+
+// ─── DRAG & DROP ───
+function setupDrop(zoneId, handler) {
+  const zone = document.getElementById(zoneId);
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault();
+    zone.classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (file) handler({ target: { files: [file] } });
+  });
+}
+
+setupDrop('imgDropZone', handleImageUpload);
+setupDrop('vidDropZone', handleVideoUpload);
+</script>
+</body>
+</html>
